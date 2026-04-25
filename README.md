@@ -171,16 +171,6 @@ The same person's faces project to nearby points in eigenspace. Recognition = fi
 **Q: How is PCA related to SVD?**
 SVD of the centered data matrix A directly yields the eigenfaces — it is more numerically stable than explicit covariance computation.
 
----
-
-## 👥 Group Members
-
-| Name | USN |
-|---|---|
-| [Member 1 Name] | [USN] |
-| [Member 2 Name] | [USN] |
-| [Member 3 Name] | [USN] |
-| [Member 4 Name] | [USN] |
 
 ---
 
