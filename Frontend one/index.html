@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eigenfaces — Face Recognition via PCA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&family=Syne+Mono&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+
+  <!-- ── GRID OVERLAY ── -->
+  <div class="grid-overlay" aria-hidden="true"></div>
+
+  <!-- ── HEADER ── -->
+  <header>
+    <div class="header-inner">
+      <div class="logo-block">
+        <span class="logo-glyph">λ</span>
+        <div>
+          <div class="logo-title">EIGENFACES</div>
+          <div class="logo-sub">Face Recognition via PCA &nbsp;·&nbsp; Linear Algebra CIE-3</div>
+        </div>
+      </div>
+      <div class="header-meta">
+        <span id="status-pill" class="pill pill--idle">No Dataset</span>
+        <span class="header-tag">RV University · 2026</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── HERO SECTION ── -->
+  <section class="hero">
+    <div class="hero-text">
+      <h1>Every face is<br /><em>a sum of eigenvectors.</em></h1>
+      <p class="hero-desc">
+        Upload the ORL/AT&T face dataset zip. The system computes <strong>eigenfaces</strong>
+        using Dual PCA from scratch with NumPy — then lets you explore reconstructions,
+        scatter projections, and run live recognition on your own image.
+      </p>
+    </div>
+    <div class="hero-upload-card" id="upload-zone">
+      <div class="upload-icon">⬆</div>
+      <div class="upload-label">Drop <code>orl_faces.zip</code> here</div>
+      <div class="upload-sub">or click to browse</div>
+      <input type="file" id="dataset-input" accept=".zip" />
+      <div class="upload-progress" id="upload-progress" style="display:none">
+        <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+        <span id="progress-label">Processing…</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── STATS STRIP ── -->
+  <section class="stats-strip" id="stats-strip" style="display:none">
+    <div class="stat-item"><span class="stat-val" id="stat-images">—</span><span class="stat-key">Images</span></div>
+    <div class="stat-sep">·</div>
+    <div class="stat-item"><span class="stat-val" id="stat-subjects">—</span><span class="stat-key">Subjects</span></div>
+    <div class="stat-sep">·</div>
+    <div class="stat-item"><span class="stat-val" id="stat-k">—</span><span class="stat-key">Eigenfaces k</span></div>
+    <div class="stat-sep">·</div>
+    <div class="stat-item"><span class="stat-val" id="stat-acc">—</span><span class="stat-key">Accuracy</span></div>
+    <div class="stat-sep">·</div>
+    <div class="stat-item"><span class="stat-val" id="stat-time">—</span><span class="stat-key">Train Time (s)</span></div>
+  </section>
+
+  <!-- ── MAIN CONTENT (hidden until dataset loaded) ── -->
+  <main id="main-content" style="display:none">
+
+    <!-- ══════════════════════════════════════════
+         SECTION 1 — Sample Grid + Mean Face
+    ══════════════════════════════════════════ -->
+    <section class="content-section">
+      <div class="section-header">
+        <span class="section-num">01</span>
+        <h2>Dataset &amp; Mean Face</h2>
+        <p>400 images · 40 subjects · 10 images each · 92×112 px grayscale</p>
+      </div>
+      <div class="two-col">
+        <div class="panel panel--dark">
+          <div class="panel-title">Sample Images — One Per Subject</div>
+          <div class="face-grid" id="sample-grid"></div>
+        </div>
+        <div class="panel panel--accent">
+          <div class="panel-title">Mean Face</div>
+          <div class="mean-face-wrap">
+            <img id="mean-face-img" class="face-img-large" alt="Mean face" />
+            <div class="mean-face-caption">
+              <span class="mono">μ = (1/N) Σ xᵢ</span><br />
+              Subtracting this centers the data at the origin —
+              a prerequisite for PCA to capture true variance.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         SECTION 2 — Eigenfaces
+    ══════════════════════════════════════════ -->
+    <section class="content-section">
+      <div class="section-header">
+        <span class="section-num">02</span>
+        <h2>Top 16 Eigenfaces</h2>
+        <p>Principal components of face space — basis vectors of maximal variance</p>
+      </div>
+      <div class="panel panel--dark">
+        <div class="panel-title">Eigenface Gallery <span class="pill pill--dim">ranked by variance explained</span></div>
+        <div class="eigenface-grid" id="eigenface-grid"></div>
+        <div class="eigen-note">
+          Eigenface #1 encodes the dominant global structure (lighting, intensity).
+          Later components capture finer identity features — eyes, nose geometry, expression.
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         SECTION 3 — Charts
+    ══════════════════════════════════════════ -->
+    <section class="content-section">
+      <div class="section-header">
+        <span class="section-num">03</span>
+        <h2>Variance &amp; Accuracy</h2>
+        <p>How information concentrates in the top eigenvectors</p>
+      </div>
+      <div class="two-col">
+        <div class="panel panel--dark">
+          <div class="panel-title">Scree Plot — Cumulative Variance Explained</div>
+          <div class="chart-wrap"><canvas id="scree-chart"></canvas></div>
+        </div>
+        <div class="panel panel--dark">
+          <div class="panel-title">Recognition Accuracy vs k</div>
+          <div class="chart-wrap"><canvas id="acc-chart"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         SECTION 4 — Reconstruction
+    ══════════════════════════════════════════ -->
+    <section class="content-section">
+      <div class="section-header">
+        <span class="section-num">04</span>
+        <h2>Face Reconstruction</h2>
+        <p>Low-rank approximation: x̂ = Uₖᵀ(Uₖ(x−μ)) + μ</p>
+      </div>
+      <div class="panel panel--dark">
+        <div class="panel-title">
+          Reconstruction Progression
+          <button class="btn-ghost" id="btn-next-face">Next face →</button>
+        </div>
+        <div class="recon-strip" id="recon-strip">
+          <div class="recon-loading">Loading…</div>
+        </div>
+        <div class="recon-labels" id="recon-labels"></div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         SECTION 5 — Live Recognition
+    ══════════════════════════════════════════ -->
+    <section class="content-section">
+      <div class="section-header">
+        <span class="section-num">05</span>
+        <h2>Live Recognition</h2>
+        <p>Upload any face image — the system projects it into eigenspace and finds the nearest neighbour</p>
+      </div>
+      <div class="two-col">
+        <div class="panel panel--dark">
+          <div class="panel-title">Upload a Face</div>
+          <div class="recog-upload-zone" id="recog-zone">
+            <div class="recog-placeholder" id="recog-placeholder">
+              <div class="upload-icon small">⬆</div>
+              <div>Drop or click to upload a face image</div>
+              <div class="upload-sub">JPG · PNG · PGM</div>
+            </div>
+            <input type="file" id="recog-input" accept="image/*,.pgm" />
+            <img id="recog-preview" style="display:none" class="face-img-large" alt="Uploaded face" />
+          </div>
+          <button class="btn-primary" id="btn-recognize" style="display:none">Run Recognition →</button>
+        </div>
+
+        <div class="panel panel--result" id="result-panel">
+          <div class="result-placeholder" id="result-placeholder">
+            <span class="mono" style="color:var(--muted)">Result will appear here…</span>
+          </div>
+          <div id="result-content" style="display:none">
+            <div class="result-label">Identified as</div>
+            <div class="result-subject" id="result-subject">—</div>
+            <div class="result-dist" id="result-dist">—</div>
+            <div class="result-faces">
+              <div class="result-face-wrap">
+                <div class="result-face-label">Uploaded</div>
+                <img id="result-upload-img" class="face-img-result" alt="Uploaded" />
+              </div>
+              <div class="result-arrow">→</div>
+              <div class="result-face-wrap">
+                <div class="result-face-label">Best Match</div>
+                <img id="result-match-img" class="face-img-result" alt="Match" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Distance bar chart -->
+      <div class="panel panel--dark" id="dist-panel" style="display:none;margin-top:2rem">
+        <div class="panel-title">Euclidean Distance to Each Subject in Eigenspace</div>
+        <div class="chart-wrap tall"><canvas id="dist-chart"></canvas></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ── FOOTER ── -->
+  <footer>
+    <div class="footer-inner">
+      <span class="mono">Eigenfaces · PCA from scratch · NumPy · Flask</span>
+      <span>CS1807 Linear Algebra · RV University · April 2026</span>
+    </div>
+  </footer>
+
+  <script src="/static/js/main.js"></script>
+</body>
+</html>
